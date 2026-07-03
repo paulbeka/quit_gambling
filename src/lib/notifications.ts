@@ -1,19 +1,55 @@
-import * as Notifications from "expo-notifications";
+import Constants, { AppOwnership, ExecutionEnvironment } from "expo-constants";
+import { Platform } from "react-native";
 
 import { notificationCopy } from "@/data/seed";
 import { getRiskReviewDate, weekdayToNotificationValue } from "@/lib/dates";
 import { RiskWindow } from "@/types/domain";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+type NotificationsModule = typeof import("expo-notifications");
+
+let notificationsPromise: Promise<NotificationsModule | null> | null = null;
+let notificationHandlerConfigured = false;
+
+function isAndroidExpoGo() {
+  return (
+    Platform.OS === "android" &&
+    Constants.executionEnvironment === ExecutionEnvironment.StoreClient &&
+    Constants.appOwnership === AppOwnership.Expo
+  );
+}
+
+async function getNotifications() {
+  if (isAndroidExpoGo()) {
+    return null;
+  }
+
+  notificationsPromise ??= import("expo-notifications")
+    .then((Notifications) => {
+      if (!notificationHandlerConfigured) {
+        Notifications.setNotificationHandler({
+          handleNotification: async () => ({
+            shouldPlaySound: false,
+            shouldSetBadge: false,
+            shouldShowBanner: true,
+            shouldShowList: true,
+          }),
+        });
+        notificationHandlerConfigured = true;
+      }
+
+      return Notifications;
+    })
+    .catch(() => null);
+
+  return notificationsPromise;
+}
 
 export async function requestNotificationPermission() {
+  const Notifications = await getNotifications();
+  if (!Notifications) {
+    return false;
+  }
+
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) {
     return true;
@@ -24,10 +60,22 @@ export async function requestNotificationPermission() {
 }
 
 export async function cancelNotifications(ids: string[]) {
-  await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+  const Notifications = await getNotifications();
+  if (!Notifications) {
+    return;
+  }
+
+  await Promise.all(
+    ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined))
+  );
 }
 
 export async function scheduleDailyCheckIn(hour: number, minute: number) {
+  const Notifications = await getNotifications();
+  if (!Notifications) {
+    return undefined;
+  }
+
   const granted = await requestNotificationPermission();
   if (!granted) {
     return undefined;
@@ -49,6 +97,11 @@ export async function scheduleDailyCheckIn(hour: number, minute: number) {
 }
 
 export async function scheduleWeeklySwapPrompt(riskWindow: RiskWindow) {
+  const Notifications = await getNotifications();
+  if (!Notifications) {
+    return undefined;
+  }
+
   const granted = await requestNotificationPermission();
   if (!granted) {
     return undefined;
@@ -70,6 +123,11 @@ export async function scheduleWeeklySwapPrompt(riskWindow: RiskWindow) {
 }
 
 export async function scheduleSwapReview(riskWindow: RiskWindow) {
+  const Notifications = await getNotifications();
+  if (!Notifications) {
+    return undefined;
+  }
+
   const granted = await requestNotificationPermission();
   if (!granted) {
     return undefined;

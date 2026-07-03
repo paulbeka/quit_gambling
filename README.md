@@ -47,6 +47,16 @@ npm run typecheck
 
 React Native 0.85 asks for Node `20.19.4` or newer. This app was built on Node `20.19.0`, which installs with warnings, but upgrading to `20.19.4+` is recommended.
 
+## Android Expo Go Note
+
+Expo Go on Android no longer supports the native notifications module used by `expo-notifications`.
+Reclaim detects Android Expo Go and disables local notification scheduling there so the app can still run.
+Use a development build for full local notification testing:
+
+```bash
+npx expo run:android
+```
+
 ## Product Scope
 
 The MVP includes:
